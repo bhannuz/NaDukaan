@@ -23,7 +23,7 @@ function build() {
       <div id="b-sug" class="sug" hidden></div>
       <input id="b-caddr" placeholder="Address (optional)">
     </div>
-    <div class="card" style="margin-top:10px">
+    <div class="card srchcard" style="margin-top:10px">
       <input id="b-search" autocomplete="off" placeholder="Search item (type name)">
       <div id="b-tiles" class="tiles"></div>
     </div>

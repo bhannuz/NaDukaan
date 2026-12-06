@@ -220,8 +220,8 @@ async function logout() {
 
 /* ---------- shop profile (top right icon) ---------- */
 const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const PCOLORS = ["#2f6fed", "#16a34a", "#d97706", "#7c3aed", "#db2777", "#0891b2"];
-const pcolor = () => "#2f6fed";
+const PCOLORS = ["#0f8a5f", "#16a34a", "#d97706", "#7c3aed", "#db2777", "#0891b2"];
+const pcolor = () => "#0f8a5f";
 const initialOf = n => String(n || "?").trim().charAt(0).toUpperCase() || "?";
 
 function renderProfile() {

@@ -9,7 +9,7 @@ const root = $("admin");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const DAY = 864e5;
 document.body.classList.add("adm-page");
-const COLORS = ["#2f6fed", "#1d4ed8", "#4f46e5", "#0284c7", "#0f766e", "#6366f1"];
+const COLORS = ["#0f8a5f", "#0a6b49", "#4f46e5", "#0284c7", "#0f766e", "#6366f1"];
 const colorOf = n => COLORS[[...String(n || "?")].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
 const initial = n => esc(String(n || "?").trim().charAt(0).toUpperCase());
 
@@ -275,7 +275,7 @@ function renderAddForm() {
   const box = $("a-detail");
   box.innerHTML = `
   <div class="dcard">
-    <div class="dhead"><div class="av" style="background:#2f6fed">+</div><div><h3>Add a shop</h3><span class="muted" style="font-size:13px">You choose the login code</span></div></div>
+    <div class="dhead"><div class="av" style="background:#0f8a5f">+</div><div><h3>Add a shop</h3><span class="muted" style="font-size:13px">You choose the login code</span></div></div>
     <div class="dsec"><h4>Shop details</h4>
       <div class="f2">
         <div class="full"><span class="lab">Shop name *</span><input id="n-name"></div>
