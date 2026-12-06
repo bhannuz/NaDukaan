@@ -12,7 +12,29 @@ const rupee = n => "₹" + r2(n).toLocaleString("en-IN");
 
 let customers = [], unsub2 = null, products = [], cart = [], unsub = null, q = "", last = null, saving = false;
 
-let recvEdited = false;
+let recvEdited = false, builtFor = null;
+
+const dkey = () => "nd_draft_" + state.uid;
+function saveDraft() {
+  if (!state.uid || !$("b-cname") || ($("b-done") && !$("b-done").hidden)) return;
+  try {
+    const empty = !cart.length && !$("b-cname").value && !$("b-cphone").value && !$("b-caddr").value;
+    if (empty) { localStorage.removeItem(dkey()); return; }
+    localStorage.setItem(dkey(), JSON.stringify({
+      cart: cart.map(({ editRate, ...x }) => x),
+      n: $("b-cname").value, p: $("b-cphone").value, a: $("b-caddr").value,
+      recv: $("b-recv").value, re: recvEdited, t: Date.now()
+    }));
+  } catch (e) {}
+}
+function loadDraft() {
+  try {
+    const d = JSON.parse(localStorage.getItem(dkey()) || "null");
+    if (d && Date.now() - d.t < 864e5 && Array.isArray(d.cart)) return d;
+  } catch (e) {}
+  return null;
+}
+const clearDraft = () => { try { localStorage.removeItem(dkey()); } catch (e) {} };
 
 function build() {
   root.innerHTML = `
@@ -27,16 +49,19 @@ function build() {
       <input id="b-search" autocomplete="off" placeholder="Search item (type name)">
       <div id="b-tiles" class="tiles"></div>
     </div>
-    <div class="card" style="margin-top:10px">
+    <div class="card rcpt" style="margin-top:10px">
+      <div class="rhead"><b id="b-shop"></b><span id="b-date"></span></div>
       <div class="chead"><span>Items</span><b id="b-count">0</b></div>
       <div id="b-cart"></div>
       <div class="totalrow"><span>Total <small id="b-count2"></small></span><b id="b-total">₹0</b></div>
       <p id="b-err" class="error"></p>
       <div class="recvrow"><label for="b-recv">Received ₹</label><input id="b-recv" type="number" inputmode="decimal" step="any"></div>
-      <div id="b-bal" class="muted" style="margin:0 0 10px"></div>
-      <button id="b-save" class="btn primary big">Save bill</button>
-      <button id="b-allk" class="btn big">Put all on khata</button>
+      <div class="qk"><button id="b-full" class="btn pillb" type="button">Full amount</button><button id="b-allk" class="btn pillb" type="button">All on khata</button></div>
+      <div id="b-bal" class="stat"></div>
     </div>
+    <div class="zz"></div>
+    <button id="b-save" class="btn primary big">Save bill</button>
+    <button id="b-savep" class="btn big">Save and print</button>
   </div>
   <div id="b-done" class="card" hidden>
     <h2 class="ok">Bill saved</h2>
@@ -112,14 +137,24 @@ function build() {
   };
   $("b-recv").oninput = () => { recvEdited = true; updateBal(); };
   $("b-save").onclick = () => save();
-  $("b-allk").onclick = () => { $("b-recv").value = 0; recvEdited = true; updateBal(); save(); };
+  $("b-allk").onclick = () => { $("b-recv").value = 0; recvEdited = true; updateBal(); };
+  $("b-full").onclick = () => { recvEdited = false; updateTotal(); };
+  $("b-savep").onclick = async () => { await save(); if (last && !$("b-done").hidden) printBill(last, state.shop); };
   $("b-print").onclick = () => printBill(last, state.shop);
   $("b-wa").onclick = whatsapp;
   $("b-new").onclick = newBill;
   $("b-back").onclick = () => document.dispatchEvent(new CustomEvent("goto", { detail: "home" }));
   $("b-home").onclick = () => { newBill(); document.dispatchEvent(new CustomEvent("goto", { detail: "home" })); };
+  $("b-main").addEventListener("input", saveDraft);
+  $("b-main").addEventListener("change", saveDraft);
+  setHead();
   renderTiles();
   renderCart();
+}
+
+function setHead() {
+  $("b-shop").textContent = (state.shop && state.shop.name) || "NaDukaan";
+  $("b-date").textContent = new Date().toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
 function suggest() {
@@ -174,6 +209,7 @@ function renderCart() {
     </div>`;
   }).join("") : `<p class="muted" style="margin:0">Search an item above and tap it to add.</p>`;
   updateTotal();
+  saveDraft();
 }
 
 const total = () => r2(cart.reduce((s, l) => s + l.qty * l.price, 0));
@@ -187,7 +223,10 @@ function updateTotal() {
 }
 function updateBal() {
   const t = total(), r = parseFloat($("b-recv").value) || 0, b = r2(t - r);
-  $("b-bal").innerHTML = r > t ? '<span class="error">Received is more than the total</span>' : b > 0 ? `Balance <b>${rupee(b)}</b> goes on khata` : "Fully paid";
+  const bal = $("b-bal");
+  if (r > t) { bal.className = "stat bad"; bal.textContent = "Received is more than the total"; }
+  else if (b > 0) { bal.className = "stat kh"; bal.innerHTML = `${rupee(b)} will be added to khata`; }
+  else { bal.className = "stat ok"; bal.textContent = "Fully paid"; }
 }
 
 async function save() {
@@ -227,6 +266,7 @@ async function save() {
       return n;
     });
     last = { no, date, customer, lines, total: t, paid, balance: bal, mode };
+    clearDraft();
     $("b-doneinfo").textContent = `Bill ${no} · ${lines.length} ${lines.length === 1 ? "item" : "items"} · ${rupee(t)}` + (bal > 0 ? ` · balance ${rupee(bal)} on khata` : " · paid");
     $("b-main").hidden = true;
     $("b-done").hidden = false;
@@ -250,15 +290,25 @@ function newBill() {
   $("b-err").textContent = "";
   $("b-done").hidden = true;
   $("b-main").hidden = false;
+  setHead();
   renderTiles(); renderCart();
 }
 
 function start() {
   if (!state.uid) return;
+  if (builtFor === state.uid && $("b-main")) return;
   if (unsub) unsub();
   if (unsub2) unsub2();
-  cart = []; last = null;
+  const d = loadDraft();
+  cart = d ? d.cart : []; last = null; recvEdited = false;
   build();
+  builtFor = state.uid;
+  if (d) {
+    $("b-cname").value = d.n || ""; $("b-cphone").value = d.p || ""; $("b-caddr").value = d.a || "";
+    recvEdited = !!d.re;
+    renderCart();
+    if (recvEdited) { $("b-recv").value = d.recv; updateBal(); }
+  }
   unsub = onSnapshot(collection(db, "shops", state.uid, "products"), snap => {
     products = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     if ($("b-tiles")) renderTiles();
@@ -272,4 +322,4 @@ document.addEventListener("tabchange", e => { if (e.detail === "bill" && last) n
 document.addEventListener("click", e => { const b = $("b-sug"); if (b && !e.target.closest(".cust")) b.hidden = true; });
 document.addEventListener("signedin", start);
 if (state.uid) start();
-onAuthStateChanged(auth, u => { if (!u && unsub) { unsub(); if (unsub2) unsub2(); unsub = unsub2 = null; products = []; customers = []; cart = []; } });
+onAuthStateChanged(auth, u => { if (!u && unsub) { unsub(); if (unsub2) unsub2(); unsub = unsub2 = null; products = []; customers = []; cart = []; builtFor = null; } });
