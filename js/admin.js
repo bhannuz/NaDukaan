@@ -234,6 +234,13 @@ async function createShop(d, code) {
 
 /* new login for an existing shop: no old password needed, shop data stays under the same shop id */
 async function relink(s, code) {
+  /* pre-checks, before anything is created */
+  try { await getDoc(doc(db, "links", "_probe")); }
+  catch (e) { throw new Error("Firestore RULES NOT UPDATED. In Firebase Console > Firestore Database > Rules (project msstores-d0c1a) paste the new rules and click Publish."); }
+  try {
+    const ad = await getDoc(doc(db, "admins", auth.currentUser.uid));
+    if (!ad.exists()) throw 0;
+  } catch (e) { throw new Error("This login (" + auth.currentUser.email + ") is not an admin: no document admins/" + auth.currentUser.uid + " in Firestore."); }
   const h = await sha(code);
   const ix = await getDoc(doc(db, "codeIndex", h));
   if (ix.exists()) {
